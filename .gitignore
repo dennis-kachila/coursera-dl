@@ -22,3 +22,10 @@ venv3
 .ipynb_checkpoints
 .ropeproject
 .mypy_cache
+
+# local runtime/debug artifacts
+*-syllabus-raw.json
+*-syllabus-parsed.json
+*-material-items-v2.json
+live-download-test/
+module2-check/
