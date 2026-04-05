@@ -138,7 +138,8 @@ class QuizExamToMarkupConverter(object):
 
             # We need to replace <text> with <span> so that answer text
             # stays on the same line with checkbox/radio button
-            option_text = self._replace_tag(option_text, 'text', 'span')
+            option_text = self._replace_tag(
+                option_text, 'text', 'span').rstrip()
             result.append('<label><input type="%s" name="%s">'
                           '%s<br></label>' % (
                               input_type, question_index, option_text))

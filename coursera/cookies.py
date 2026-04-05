@@ -288,7 +288,8 @@ def load_cookies_file(cookies_file):
 
     cookies = StringIO()
     cookies.write('# Netscape HTTP Cookie File')
-    cookies.write(open(cookies_file, 'rU').read())
+    with open(cookies_file, 'r') as file_object:
+        cookies.write(file_object.read())
     cookies.flush()
     cookies.seek(0)
     return cookies

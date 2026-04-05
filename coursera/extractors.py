@@ -8,6 +8,7 @@ to parse course syllabus.
 import abc
 import json
 import logging
+import requests
 
 from .api import (CourseraOnDemand, OnDemandCourseMaterialItemsV1,
                   ModulesV1, LessonsV1, ItemsV2)
@@ -101,15 +102,28 @@ class CourseraExtractor(PlatformExtractor):
             course_name=course_name,
             unrestricted_filenames=unrestricted_filenames,
             mathjax_cdn_url=mathjax_cdn_url)
-        course.obtain_user_id()
-        ondemand_material_items = OnDemandCourseMaterialItemsV1.create(
-            session=self._session, course_name=course_name)
+        user_id_available = True
+        try:
+            course.obtain_user_id()
+            user_id_available = course._user_id is not None
+        except requests.exceptions.HTTPError as exception:
+            user_id_available = False
+            logging.warning('Could not obtain user ID; continuing without '
+                            'user-specific resources: %s', exception)
+        ondemand_material_items = None
+        try:
+            ondemand_material_items = OnDemandCourseMaterialItemsV1.create(
+                session=self._session, course_name=course_name)
+        except requests.exceptions.RequestException as exception:
+            logging.warning('Could not load legacy v1 material items; '
+                            'continuing with v2-only parsing: %s', exception)
 
         if is_debug_run():
             spit_json(dom, '%s-syllabus-raw.json' % course_name)
             spit_json(json_modules, '%s-material-items-v2.json' % course_name)
-            spit_json(ondemand_material_items._items,
-                      '%s-course-material-items.json' % course_name)
+            if ondemand_material_items is not None:
+                spit_json(ondemand_material_items._items,
+                          '%s-course-material-items.json' % course_name)
 
         error_occurred = False
 
@@ -131,7 +145,7 @@ class CourseraExtractor(PlatformExtractor):
                 # Certain modules may be empty-looking programming assignments
                 # e.g. in data-structures, algorithms-on-graphs ondemand
                 # courses
-                if not available_lectures:
+                if not available_lectures and ondemand_material_items is not None:
                     lecture = ondemand_material_items.get(section.id)
                     if lecture is not None:
                         available_lectures = [lecture]
@@ -213,7 +227,12 @@ class CourseraExtractor(PlatformExtractor):
             modules.reverse()
 
         # Processing resources section
-        json_references = course.extract_references_poll()
+        if not user_id_available:
+            logging.info('Skipping resources section poll because user '
+                         'identity is unavailable in this session.')
+            json_references = None
+        else:
+            json_references = course.extract_references_poll()
         references = []
         if json_references:
             logging.info('Processing resources')
